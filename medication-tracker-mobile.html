@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#101412">
@@ -564,6 +564,7 @@
             height: 190px;
             position: relative;
             touch-action: none;
+            overscroll-behavior: none;
         }
 
         .chart-box canvas {
@@ -631,6 +632,18 @@
         .zoom-btn:active,
         .period-btn:active {
             transform: scale(0.96);
+        }
+
+        .chart-hint {
+            display: none;
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 0.68rem;
+            text-align: center;
+        }
+
+        #chartBox:not([hidden]) + .chart-hint {
+            display: block;
         }
 
         .chart-empty {
@@ -955,6 +968,7 @@
                 <div class="chart-box" id="chartBox" hidden>
                     <canvas id="chart"></canvas>
                 </div>
+                <p class="chart-hint" id="chartHint">Щипок двумя пальцами меняет период</p>
                 <button class="btn-clear" type="button" onclick="askClearRecords()">Очистить все записи доз</button>
             </section>
         </div>
@@ -1012,6 +1026,7 @@
             renderMeds();
             updateChart();
             updateStats();
+            setupChartPinch();
 
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('sw.js').then(reg => {
@@ -1474,15 +1489,21 @@
             syncPeriodButtons();
         }
 
-        function applyChartWindow(min, max) {
+        function applyChartWindow(min, max, live) {
             if (!myChart) return;
             const next = clampChartWindow(min, max);
             myChart.options.scales.x.min = next.min;
             myChart.options.scales.x.max = next.max;
-            if (typeof myChart.zoomScale === 'function') {
+            if (!live && typeof myChart.zoomScale === 'function') {
                 myChart.zoomScale('x', next, 'none');
             }
             myChart.update('none');
+            if (live) {
+                chartView = next;
+                updateChartPeriodLabel();
+                syncPeriodButtons();
+                return;
+            }
             fitChartToZoom(myChart);
             myChart.update('none');
         }
@@ -1500,6 +1521,81 @@
             const mid = (x.min + x.max) / 2;
             const half = (x.max - x.min) / 2 / factor;
             applyChartWindow(mid - half, mid + half);
+        }
+
+        function setupChartPinch() {
+            const box = document.getElementById('chartBox');
+            if (!box || box.dataset.pinch === '1') return;
+            box.dataset.pinch = '1';
+
+            let pinching = false;
+            let startDist = 0;
+            let startMin = 0;
+            let startMax = 0;
+            let startRatio = 0.5;
+            let startCenterX = 0;
+            let frame = 0;
+
+            function touchDistance(a, b) {
+                return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+            }
+
+            function originRatioFromEvent(event) {
+                if (!myChart || !myChart.chartArea) return 0.5;
+                const area = myChart.chartArea;
+                const rect = myChart.canvas.getBoundingClientRect();
+                const midX = (event.touches[0].clientX + event.touches[1].clientX) / 2;
+                const localX = midX - rect.left;
+                const width = Math.max(1, area.right - area.left);
+                return Math.min(1, Math.max(0, (localX - area.left) / width));
+            }
+
+            box.addEventListener('touchstart', (event) => {
+                if (event.touches.length !== 2 || !myChart) return;
+                pinching = true;
+                startDist = touchDistance(event.touches[0], event.touches[1]);
+                startMin = myChart.scales.x.min;
+                startMax = myChart.scales.x.max;
+                startRatio = originRatioFromEvent(event);
+                startCenterX = (event.touches[0].clientX + event.touches[1].clientX) / 2;
+                event.preventDefault();
+            }, { passive: false });
+
+            box.addEventListener('touchmove', (event) => {
+                if (!pinching || event.touches.length !== 2 || !myChart) return;
+                event.preventDefault();
+                if (startDist < 10) return;
+
+                const dist = touchDistance(event.touches[0], event.touches[1]);
+                const factor = Math.min(4, Math.max(0.25, dist / startDist));
+                const range = (startMax - startMin) / factor;
+                const origin = startMin + startRatio * (startMax - startMin);
+                const area = myChart.chartArea;
+                const width = Math.max(1, area.right - area.left);
+                const centerX = (event.touches[0].clientX + event.touches[1].clientX) / 2;
+                const panTime = -(centerX - startCenterX) / width * (startMax - startMin);
+
+                const min = origin - range * startRatio + panTime;
+                const max = origin + range * (1 - startRatio) + panTime;
+
+                if (frame) cancelAnimationFrame(frame);
+                frame = requestAnimationFrame(() => {
+                    applyChartWindow(min, max, true);
+                });
+            }, { passive: false });
+
+            function endPinch() {
+                pinching = false;
+                if (myChart) fitChartToZoom(myChart);
+            }
+
+            box.addEventListener('touchend', (event) => {
+                if (event.touches.length < 2) endPinch();
+            });
+            box.addEventListener('touchcancel', endPinch);
+            ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => {
+                box.addEventListener(type, (event) => event.preventDefault());
+            });
         }
 
         function updateChart() {
@@ -1654,7 +1750,7 @@
                             },
                             zoom: {
                                 wheel: { enabled: true },
-                                pinch: { enabled: true },
+                                pinch: { enabled: false },
                                 mode: 'x',
                                 onZoomComplete({ chart }) {
                                     fitChartToZoom(chart);
