@@ -888,6 +888,34 @@
             return `${year}-${month}-${day}`;
         }
 
+        function parseDateOnly(value) {
+            const [year, month, day] = String(value).split('-').map(Number);
+            return new Date(year, month - 1, day);
+        }
+
+        function shiftDays(date, amount) {
+            const next = new Date(date);
+            next.setDate(next.getDate() + amount);
+            return next;
+        }
+
+        function chartDateRange() {
+            const sorted = records.slice().sort((a, b) => a.date.localeCompare(b.date));
+            const today = parseDateOnly(formatDate(new Date()));
+            const first = parseDateOnly(sorted[0].date);
+            const lastRecord = parseDateOnly(sorted[sorted.length - 1].date);
+            const end = lastRecord > today ? lastRecord : today;
+            let start = first;
+            const earliest = shiftDays(end, -29);
+            if (start < earliest) start = earliest;
+
+            const days = [];
+            for (let cursor = new Date(start); cursor <= end; cursor = shiftDays(cursor, 1)) {
+                days.push(formatDate(cursor));
+            }
+            return days;
+        }
+
         function isToday(date) {
             const today = new Date();
             const check = new Date(date);
@@ -1178,14 +1206,25 @@
             box.hidden = false;
 
             const ctx = canvas.getContext('2d');
-            const labels = records.slice(-30).map(r => {
-                const d = new Date(r.date);
-                return `${d.getDate()}.${d.getMonth() + 1}`;
+            const days = chartDateRange();
+            const byDate = {};
+            records.forEach(record => {
+                byDate[record.date] = record;
             });
 
-            const datasets = meds.map(med => ({
+            const labels = days.map(dateStr => {
+                const d = parseDateOnly(dateStr);
+                return `${d.getDate()}.${d.getMonth() + 1}`;
+            });
+            const missed = days.map(dateStr => !byDate[dateStr]);
+
+            const lineDatasets = meds.map(med => ({
+                type: 'line',
                 label: med.name,
-                data: records.slice(-30).map(r => r.doses[med.id] || 0),
+                data: days.map(dateStr => {
+                    const record = byDate[dateStr];
+                    return record ? (record.doses[med.id] || 0) : 0;
+                }),
                 borderColor: med.color,
                 backgroundColor: med.color + '24',
                 borderWidth: 2.2,
@@ -1193,15 +1232,42 @@
                 fill: true,
                 pointRadius: 3,
                 pointHoverRadius: 5,
-                pointBackgroundColor: med.color
+                pointBackgroundColor: med.color,
+                order: 1
             }));
 
+            const maxDose = Math.max(
+                1,
+                ...lineDatasets.flatMap(dataset => dataset.data)
+            );
+
+            const datasets = [
+                {
+                    type: 'bar',
+                    label: 'Пропуск',
+                    data: missed.map(isMissed => isMissed ? maxDose : null),
+                    backgroundColor: 'rgba(154, 168, 159, 0.28)',
+                    hoverBackgroundColor: 'rgba(154, 168, 159, 0.4)',
+                    borderWidth: 0,
+                    borderRadius: 4,
+                    barPercentage: 0.92,
+                    categoryPercentage: 1,
+                    order: 0,
+                    yAxisID: 'y'
+                },
+                ...lineDatasets
+            ];
+
             myChart = new Chart(ctx, {
-                type: 'line',
+                type: 'bar',
                 data: { labels, datasets },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
                     plugins: {
                         legend: {
                             display: true,
@@ -1215,22 +1281,35 @@
                             }
                         },
                         tooltip: {
-                            mode: 'index',
-                            intersect: false,
                             backgroundColor: '#1c2420',
                             titleColor: '#f3ede4',
                             bodyColor: '#c9d2cc',
                             borderColor: 'rgba(243, 237, 228, 0.12)',
-                            borderWidth: 1
+                            borderWidth: 1,
+                            callbacks: {
+                                title(items) {
+                                    const index = items[0] && items[0].dataIndex;
+                                    const dateLabel = labels[index] || '';
+                                    return missed[index] ? `${dateLabel} · пропуск` : dateLabel;
+                                },
+                                label(ctx) {
+                                    if (ctx.dataset.type === 'bar') {
+                                        return ctx.raw ? 'нет записи' : null;
+                                    }
+                                    return `${ctx.dataset.label}: ${ctx.raw}`;
+                                }
+                            }
                         }
                     },
                     scales: {
                         y: {
                             beginAtZero: true,
+                            suggestedMax: maxDose,
                             grid: { color: 'rgba(243, 237, 228, 0.06)' },
                             ticks: { color: '#9aa89f', font: { size: 10 } }
                         },
                         x: {
+                            stacked: false,
                             grid: { display: false },
                             ticks: { color: '#9aa89f', font: { size: 10 } }
                         }
