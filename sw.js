@@ -1,18 +1,18 @@
-const CACHE_NAME = 'medication-tracker-v1';
+const CACHE_NAME = 'medication-tracker-v2';
 const urlsToCache = [
   './medication-tracker-mobile.html',
+  './manifest.json',
   'https://cdn.jsdelivr.net/npm/chart.js'
 ];
 
-// Установка Service Worker
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(urlsToCache))
   );
 });
 
-// Активация Service Worker
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(cacheNames => {
@@ -23,19 +23,28 @@ self.addEventListener('activate', event => {
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
-// Обработка запросов
 self.addEventListener('fetch', event => {
-  event.respondWith(
-    caches.match(event.request)
-      .then(response => {
-        if (response) {
+  const request = event.request;
+  const isPage = request.mode === 'navigate' || request.url.includes('medication-tracker-mobile.html');
+
+  if (isPage) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
           return response;
-        }
-        return fetch(event.request);
-      })
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then(response => response || fetch(request))
   );
 });

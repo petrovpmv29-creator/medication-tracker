@@ -1,11 +1,11 @@
 {
-  "name": "Дневник приёма таблеток",
-  "short_name": "Таблетки",
-  "description": "Отслеживание снижения дозировки лекарств",
+  "name": "Дневник доз",
+  "short_name": "Дневник",
+  "description": "Журнал приёма и снижения дозировки лекарств",
   "start_url": "./medication-tracker-mobile.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#667eea",
+  "background_color": "#101412",
+  "theme_color": "#101412",
   "orientation": "portrait",
   "icons": [
     {

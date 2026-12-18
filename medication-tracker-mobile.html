@@ -2,15 +2,37 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#667eea">
+    <meta name="theme-color" content="#101412">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <title>💊 Дневник таблеток</title>
+    <title>Дневник доз</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
+        :root {
+            --bg: #101412;
+            --bg-2: #161c19;
+            --surface: #1c2420;
+            --surface-2: #232c27;
+            --ink: #f3ede4;
+            --muted: #9aa89f;
+            --line: rgba(243, 237, 228, 0.09);
+            --brass: #d4a574;
+            --brass-deep: #b8895a;
+            --sage: #8fbc8f;
+            --terracotta: #e07a5f;
+            --danger: #c45c4a;
+            --radius: 22px;
+            --shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -18,457 +40,639 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        html, body {
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--ink);
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 0;
+            font-family: 'Outfit', 'Segoe UI', system-ui, sans-serif;
+            line-height: 1.45;
             overflow-x: hidden;
+            color-scheme: dark;
         }
 
-        .header {
-            background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(10px);
-            padding: 12px 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            position: sticky;
-            top: 0;
-            z-index: 100;
+        button, input {
+            font: inherit;
+            color: inherit;
         }
 
-        .header-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 10px;
-        }
-
-        .app-title {
-            font-size: 1.3em;
-            font-weight: 700;
-            color: #333;
-        }
-
-        .date-nav {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: #f7fafc;
-            border-radius: 12px;
-            padding: 8px;
-            gap: 8px;
-        }
-
-        .date-btn {
-            background: #667eea;
-            color: white;
-            border: none;
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            font-size: 1.2em;
+        button {
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s;
+            border: 0;
+            background: none;
         }
 
-        .date-btn:active {
-            transform: scale(0.95);
-            background: #5568d3;
+        [hidden] {
+            display: none !important;
         }
 
-        .date-display {
-            flex: 1;
-            text-align: center;
-            font-weight: 700;
-            color: #333;
-            cursor: pointer;
-            padding: 10px;
-            border-radius: 8px;
-            transition: background 0.2s;
-        }
-
-        .date-display:active {
-            background: #e2e8f0;
-        }
-
-        .date-picker-modal {
-            display: none;
+        .glow {
+            pointer-events: none;
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
-            z-index: 200;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
+            inset: 0;
+            z-index: 0;
+            background:
+                radial-gradient(900px 420px at 12% -10%, rgba(212, 165, 116, 0.16), transparent 55%),
+                radial-gradient(700px 480px at 110% 80%, rgba(143, 188, 143, 0.1), transparent 50%);
         }
 
-        .date-picker-content {
-            background: white;
-            border-radius: 20px;
-            padding: 20px;
-            max-width: 400px;
-            width: 100%;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: calc(18px + var(--safe-top)) 16px calc(132px + var(--safe-bottom));
         }
 
-        .date-picker-header {
-            font-size: 1.3em;
-            font-weight: 700;
-            margin-bottom: 15px;
-            color: #333;
-            text-align: center;
-        }
-
-        .date-input {
-            width: 100%;
-            padding: 15px;
-            border: 2px solid #e2e8f0;
-            border-radius: 12px;
-            font-size: 16px;
-            margin-bottom: 15px;
-        }
-
-        .date-picker-actions {
+        .brand {
             display: flex;
-            gap: 10px;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 22px;
         }
 
-        .modal-btn {
-            flex: 1;
-            padding: 15px;
-            border: none;
-            border-radius: 12px;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s;
+        .mark {
+            width: 42px;
+            height: 42px;
+            border-radius: 14px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(160deg, #2a3530, #1a221e);
+            border: 1px solid var(--line);
+            color: var(--brass);
+            flex-shrink: 0;
         }
 
-        .modal-btn-primary {
-            background: #667eea;
-            color: white;
+        .brand h1 {
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 1.45rem;
+            font-weight: 600;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
         }
 
-        .modal-btn-secondary {
-            background: #e2e8f0;
-            color: #333;
+        .brand p {
+            color: var(--muted);
+            font-size: 0.78rem;
+            margin-top: 2px;
+            letter-spacing: 0.04em;
+            text-transform: lowercase;
         }
 
-        .modal-btn:active {
-            transform: scale(0.98);
+        .date-hero {
+            display: grid;
+            grid-template-columns: 48px 1fr 48px;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 18px;
         }
 
-        .container {
-            padding: 0;
-        }
-
-        .section {
-            background: white;
-            margin: 12px;
+        .nav-btn {
+            width: 48px;
+            height: 48px;
             border-radius: 16px;
-            padding: 18px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--ink);
+            display: grid;
+            place-items: center;
+            transition: transform 0.15s ease, background 0.15s ease;
         }
 
-        .section-title {
-            font-size: 1.15em;
-            font-weight: 700;
-            color: #333;
-            margin-bottom: 15px;
+        .nav-btn:active {
+            transform: scale(0.94);
+            background: var(--surface-2);
+        }
+
+        .date-center {
+            text-align: center;
+            padding: 8px 6px 10px;
+            border-radius: 20px;
+            width: 100%;
+        }
+
+        .date-center:active {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .date-month {
+            color: var(--muted);
+            font-size: 0.78rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .date-day {
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: clamp(3.4rem, 14vw, 4.6rem);
+            font-weight: 600;
+            line-height: 0.92;
+            letter-spacing: -0.06em;
+            margin: 4px 0 2px;
+        }
+
+        .date-weekday {
+            color: var(--brass);
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+
+        .today-jump {
             display: flex;
+            justify-content: center;
+            margin: -6px 0 16px;
+        }
+
+        .today-jump[hidden] {
+            display: none;
+        }
+
+        .chip {
+            display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--ink);
+            font-size: 0.8rem;
+            font-weight: 500;
         }
 
-        .add-med-form {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 10px;
+        .chip:active {
+            transform: scale(0.97);
         }
 
-        .med-input {
-            flex: 1;
-            padding: 14px;
-            border: 2px solid #e2e8f0;
-            border-radius: 12px;
-            font-size: 16px;
-            background: #f7fafc;
+        .install {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, rgba(212, 165, 116, 0.18), rgba(143, 188, 143, 0.1));
+            border: 1px solid rgba(212, 165, 116, 0.28);
         }
 
-        .med-input:focus {
-            outline: none;
-            border-color: #667eea;
-            background: white;
+        .install p {
+            font-size: 0.9rem;
+            font-weight: 500;
         }
 
-        .btn-add {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 14px 20px;
-            border-radius: 12px;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
+        .install-btn {
+            background: var(--ink);
+            color: var(--bg);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-weight: 600;
+            font-size: 0.82rem;
             white-space: nowrap;
         }
 
-        .btn-add:active {
-            transform: scale(0.98);
+        .layout {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
         }
 
-        .meds-grid {
+        .panel {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .panel-title {
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .panel-note {
+            color: var(--muted);
+            font-size: 0.75rem;
+        }
+
+        .add-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .add-row .field {
+            flex: 1;
+            min-width: 0;
+            width: auto;
+        }
+
+        .field {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 13px 14px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+
+        .field:focus {
+            border-color: rgba(212, 165, 116, 0.7);
+        }
+
+        .btn-add {
+            background: var(--brass);
+            color: #1a140e;
+            border-radius: 14px;
+            padding: 0 16px;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .btn-add:active {
+            transform: scale(0.97);
+        }
+
+        .meds {
             display: flex;
             flex-direction: column;
             gap: 10px;
         }
 
         .med-card {
-            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
-            border-radius: 14px;
-            padding: 15px;
-            border-left: 5px solid;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 14px;
         }
 
-        .med-header {
+        .med-top {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 10px;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
         }
 
-        .med-info {
+        .med-id {
             display: flex;
             align-items: center;
             gap: 10px;
-            flex: 1;
+            min-width: 0;
         }
 
-        .color-dot {
-            width: 14px;
+        .pill {
+            width: 28px;
             height: 14px;
-            border-radius: 50%;
+            border-radius: 999px;
             flex-shrink: 0;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
         }
 
         .med-name {
-            font-size: 1.05em;
-            font-weight: 700;
-            color: #2d3748;
+            font-weight: 600;
+            font-size: 1.02rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
-        .btn-delete {
-            background: #ef4444;
-            color: white;
-            border: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 16px;
+        .btn-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            color: var(--muted);
+            display: grid;
+            place-items: center;
+            background: rgba(255, 255, 255, 0.03);
         }
 
-        .btn-delete:active {
+        .btn-icon:active {
+            color: var(--terracotta);
             transform: scale(0.95);
         }
 
-        .trend-badge {
-            padding: 5px 10px;
-            border-radius: 12px;
-            font-size: 0.8em;
-            font-weight: 700;
-            display: inline-block;
-            margin-bottom: 8px;
-        }
-
-        .trend-down {
-            background: #c6f6d5;
-            color: #22543d;
-        }
-
-        .trend-up {
-            background: #fed7d7;
-            color: #742a2a;
-        }
-
-        .dose-control {
-            display: flex;
+        .trend {
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
+            gap: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--sage);
         }
 
-        .dose-label {
-            font-weight: 600;
-            color: #4a5568;
-            font-size: 0.9em;
+        .trend.is-up {
+            color: var(--terracotta);
+        }
+
+        .dose-row {
+            display: grid;
+            grid-template-columns: 48px minmax(0, 1fr) 48px;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .step {
+            height: 48px;
+            border-radius: 14px;
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            font-size: 1.4rem;
+            font-weight: 500;
+            color: var(--ink);
+        }
+
+        .step:active {
+            background: #2c3832;
+            transform: scale(0.96);
         }
 
         .dose-input {
-            flex: 1;
-            padding: 12px;
-            border: 2px solid #cbd5e0;
-            border-radius: 10px;
-            font-size: 17px;
+            width: 100%;
+            min-width: 0;
+            height: 48px;
             text-align: center;
-            font-weight: 700;
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 1.55rem;
+            font-weight: 600;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            outline: none;
         }
 
         .dose-input:focus {
-            outline: none;
-            border-color: #667eea;
+            border-color: rgba(212, 165, 116, 0.7);
+        }
+
+        .dose-input::-webkit-outer-spin-button,
+        .dose-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .dose-input[type=number] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 28px 10px 18px;
+            color: var(--muted);
+        }
+
+        .empty svg {
+            margin-bottom: 10px;
+            opacity: 0.7;
+        }
+
+        .empty strong {
+            display: block;
+            color: var(--ink);
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .stat {
+            background: var(--bg);
+            border-radius: 16px;
+            padding: 12px 8px 10px;
+            text-align: center;
+            border: 1px solid var(--line);
+        }
+
+        .stat b {
+            display: block;
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 1.55rem;
+            font-weight: 600;
+            letter-spacing: -0.04em;
+            line-height: 1.1;
+        }
+
+        .stat span {
+            display: block;
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 0.68rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .chart-box {
+            height: 230px;
+            position: relative;
+        }
+
+        .chart-empty {
+            height: 180px;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 0.92rem;
+            text-align: center;
+            padding: 12px;
+        }
+
+        .dock {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 50;
+            padding: 12px 16px calc(12px + var(--safe-bottom));
+            background: linear-gradient(180deg, transparent, rgba(16, 20, 18, 0.92) 28%, var(--bg) 60%);
+        }
+
+        .dock-inner {
+            max-width: 480px;
+            margin: 0 auto;
         }
 
         .btn-save {
             width: 100%;
-            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
-            color: white;
-            border: none;
-            padding: 18px;
-            border-radius: 12px;
-            font-size: 18px;
+            height: 54px;
+            border-radius: 18px;
+            background: linear-gradient(180deg, #e0b584, var(--brass-deep));
+            color: #1a140e;
             font-weight: 700;
-            cursor: pointer;
-            margin-top: 15px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
+            font-size: 1.02rem;
+            letter-spacing: 0.01em;
+            box-shadow: 0 10px 24px rgba(184, 137, 90, 0.28);
         }
 
         .btn-save:active {
-            transform: scale(0.98);
+            transform: scale(0.985);
         }
 
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-bottom: 15px;
-        }
-
-        .stat-box {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 12px 8px;
-            border-radius: 12px;
-            text-align: center;
-        }
-
-        .stat-value {
-            font-size: 1.6em;
-            font-weight: 800;
-            margin-bottom: 3px;
-        }
-
-        .stat-label {
-            font-size: 0.7em;
-            opacity: 0.95;
-            font-weight: 600;
-        }
-
-        .chart-wrapper {
-            background: #f7fafc;
-            border-radius: 14px;
-            padding: 12px;
-            margin-top: 12px;
-        }
-
-        .empty-state {
-            text-align: center;
-            padding: 40px 20px;
-            color: #a0aec0;
-        }
-
-        .empty-icon {
-            font-size: 3em;
-            margin-bottom: 10px;
-            opacity: 0.5;
-        }
-
-        .install-prompt {
-            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
-            color: white;
-            padding: 12px 15px;
-            margin: 12px;
-            border-radius: 14px;
-            display: none;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .install-btn {
-            background: white;
-            color: #38a169;
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-weight: 700;
-            border: none;
-            cursor: pointer;
-        }
-
-        .notification {
+        .toast {
             position: fixed;
-            top: 70px;
+            top: auto;
+            bottom: calc(78px + var(--safe-bottom));
             left: 50%;
-            transform: translateX(-50%);
-            background: #48bb78;
-            color: white;
-            padding: 15px 25px;
-            border-radius: 12px;
-            font-weight: 700;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-            z-index: 1000;
+            transform: translateX(-50%) translateY(12px);
+            background: var(--surface-2);
+            color: var(--ink);
+            border: 1px solid var(--line);
+            padding: 12px 18px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            z-index: 120;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            box-shadow: var(--shadow);
+            max-width: calc(100% - 32px);
+        }
+
+        .toast.is-on {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .modal {
             display: none;
-            animation: slideIn 0.3s ease-out;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(6, 8, 7, 0.62);
+            backdrop-filter: blur(10px);
+            align-items: flex-end;
+            justify-content: center;
+            padding: 16px 16px calc(16px + var(--safe-bottom));
         }
 
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateX(-50%) translateY(-20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(-50%) translateY(0);
-            }
+        .modal.is-open {
+            display: flex;
         }
 
-        .today-indicator {
-            display: inline-block;
-            background: #48bb78;
-            color: white;
-            padding: 4px 10px;
-            border-radius: 8px;
-            font-size: 0.75em;
+        .sheet {
+            width: 100%;
+            max-width: 420px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+        }
+
+        .sheet h2 {
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 1.35rem;
+            margin-bottom: 8px;
+        }
+
+        .sheet p {
+            color: var(--muted);
+            margin-bottom: 16px;
+            font-size: 0.95rem;
+        }
+
+        .sheet-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            height: 48px;
+            border-radius: 14px;
             font-weight: 700;
-            margin-left: 8px;
         }
 
-        .bottom-space {
-            height: 30px;
+        .modal-btn.ghost {
+            background: var(--bg);
+            color: var(--ink);
+            border: 1px solid var(--line);
+        }
+
+        .modal-btn.primary {
+            background: var(--brass);
+            color: #1a140e;
+        }
+
+        .modal-btn.danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        @media (min-width: 960px) {
+            .app {
+                max-width: 980px;
+                padding: 36px 24px 48px;
+            }
+
+            .layout {
+                display: grid;
+                grid-template-columns: 1.05fr 0.95fr;
+                align-items: start;
+                gap: 18px;
+            }
+
+            .date-hero {
+                max-width: 420px;
+                margin-left: auto;
+                margin-right: auto;
+                margin-bottom: 28px;
+            }
+
+            .date-day {
+                font-size: 4.2rem;
+            }
+
+            .dock {
+                position: static;
+                padding: 0;
+                background: none;
+            }
+
+            .dock-inner {
+                max-width: none;
+            }
+
+            .modal {
+                align-items: center;
+            }
         }
 
         @media (max-width: 380px) {
-            .app-title {
-                font-size: 1.1em;
+            .date-day {
+                font-size: 3.1rem;
             }
-            
-            .stat-value {
-                font-size: 1.4em;
-            }
-            
-            .med-name {
-                font-size: 0.95em;
+
+            .stat b {
+                font-size: 1.25rem;
             }
         }
 
-        /* iOS Safari fix */
         @supports (-webkit-touch-callout: none) {
             body {
                 min-height: -webkit-fill-available;
@@ -477,74 +681,104 @@
     </style>
 </head>
 <body>
-    <!-- Заголовок -->
-    <div class="header">
-        <div class="header-top">
-            <div class="app-title">💊 Мои таблетки</div>
-        </div>
-        
-        <!-- Навигация по датам -->
-        <div class="date-nav">
-            <button class="date-btn" onclick="changeDate(-1)">◀</button>
-            <div class="date-display" onclick="openDatePicker()" id="dateDisplay"></div>
-            <button class="date-btn" onclick="changeDate(1)">▶</button>
-        </div>
-    </div>
+    <div class="glow"></div>
 
-    <!-- Модальное окно выбора даты -->
-    <div class="date-picker-modal" id="datePickerModal" onclick="closeDatePicker(event)">
-        <div class="date-picker-content" onclick="event.stopPropagation()">
-            <div class="date-picker-header">Выберите дату</div>
-            <input type="date" class="date-input" id="dateInput">
-            <div class="date-picker-actions">
-                <button class="modal-btn modal-btn-secondary" onclick="closeDatePicker()">Отмена</button>
-                <button class="modal-btn modal-btn-primary" onclick="applyDate()">Выбрать</button>
+    <div class="app">
+        <header class="brand">
+            <div class="mark" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="9" width="18" height="6" rx="3" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M12 9v6" stroke="currentColor" stroke-width="1.8"/>
+                </svg>
             </div>
-        </div>
-    </div>
-
-    <!-- Уведомление -->
-    <div class="notification" id="notification"></div>
-
-    <!-- Prompt установки -->
-    <div class="install-prompt" id="installPrompt">
-        <div>📱 Установите как приложение</div>
-        <button class="install-btn" onclick="installApp()">Установить</button>
-    </div>
-
-    <div class="container">
-        <!-- Добавление лекарства -->
-        <div class="section">
-            <div class="section-title">➕ Добавить лекарство</div>
-            <div class="add-med-form">
-                <input type="text" class="med-input" id="medName" placeholder="Название" maxlength="30" />
-                <button class="btn-add" onclick="addMed()">Добавить</button>
+            <div>
+                <h1>Дневник</h1>
+                <p>приём и снижение доз</p>
             </div>
-        </div>
+        </header>
 
-        <!-- Список лекарств -->
-        <div class="section">
-            <div class="section-title">
-                📝 Дозировка
-                <span id="todayIndicator"></span>
-            </div>
-            <div class="meds-grid" id="medsList"></div>
-            <button class="btn-save" onclick="saveData()">
-                💾 Сохранить
+        <div class="date-hero">
+            <button class="nav-btn" type="button" onclick="changeDate(-1)" aria-label="Предыдущий день">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+            <button class="date-center" type="button" onclick="openDatePicker()" aria-label="Выбрать дату">
+                <div class="date-month" id="dateMonth"></div>
+                <div class="date-day" id="dateDay"></div>
+                <div class="date-weekday" id="dateWeekday"></div>
+            </button>
+            <button class="nav-btn" type="button" onclick="changeDate(1)" aria-label="Следующий день">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
             </button>
         </div>
 
-        <!-- Статистика -->
-        <div class="section">
-            <div class="section-title">📊 Статистика (за месяц)</div>
-            <div class="stats-grid" id="statsContainer"></div>
-            <div class="chart-wrapper">
-                <canvas id="chart"></canvas>
-            </div>
+        <div class="today-jump" id="todayJump" hidden>
+            <button class="chip" type="button" onclick="goToToday()">Вернуться к сегодня</button>
         </div>
 
-        <div class="bottom-space"></div>
+        <div class="install" id="installPrompt">
+            <p>Поставить как приложение</p>
+            <button class="install-btn" type="button" onclick="installApp()">Установить</button>
+        </div>
+
+        <div class="layout">
+            <div class="col">
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Дозы дня</h2>
+                        <span class="panel-note" id="todayIndicator"></span>
+                    </div>
+                    <div class="add-row">
+                        <input class="field" type="text" id="medName" placeholder="Название лекарства" maxlength="30" autocomplete="off">
+                        <button class="btn-add" type="button" onclick="addMed()">Добавить</button>
+                    </div>
+                    <div class="meds" id="medsList"></div>
+                </section>
+
+                <div class="dock">
+                    <div class="dock-inner">
+                        <button class="btn-save" type="button" onclick="saveData()">Сохранить день</button>
+                    </div>
+                </div>
+            </div>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2 class="panel-title">Динамика</h2>
+                    <span class="panel-note">последние 30 дней</span>
+                </div>
+                <div class="stats" id="statsContainer"></div>
+                <div class="chart-empty" id="chartEmpty">Пока нет записей — сохраните первую дозу</div>
+                <div class="chart-box" id="chartBox" hidden>
+                    <canvas id="chart"></canvas>
+                </div>
+            </section>
+        </div>
     </div>
+
+    <div class="modal" id="datePickerModal" onclick="closeDatePicker(event)">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <h2>Другая дата</h2>
+            <p>Можно листать дни стрелками или выбрать сразу.</p>
+            <input type="date" class="field" id="dateInput">
+            <div class="sheet-actions">
+                <button class="modal-btn ghost" type="button" onclick="closeDatePicker()">Отмена</button>
+                <button class="modal-btn primary" type="button" onclick="applyDate()">Открыть</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="confirmModal" onclick="closeConfirm(event)">
+        <div class="sheet" onclick="event.stopPropagation()">
+            <h2 id="confirmTitle">Удалить лекарство?</h2>
+            <p id="confirmBody">История доз тоже пропадёт.</p>
+            <div class="sheet-actions">
+                <button class="modal-btn ghost" type="button" onclick="closeConfirm()">Оставить</button>
+                <button class="modal-btn danger" type="button" onclick="confirmDelete()">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="notification" role="status"></div>
 
     <script>
         let meds = [];
@@ -552,29 +786,28 @@
         let currentDate = new Date();
         let myChart = null;
         let deferredPrompt = null;
+        let pendingDeleteId = null;
+        let toastTimer = null;
 
         const colors = [
-            '#3b82f6', '#ef4444', '#10b981', '#f59e0b', 
-            '#8b5cf6', '#ec4899', '#14b8a6', '#f97316',
-            '#06b6d4', '#84cc16', '#f43f5e', '#6366f1'
+            '#d4a574', '#8fbc8f', '#e07a5f', '#7eb6d9',
+            '#c9a0dc', '#f0c27a', '#6ec4b4', '#f4a698',
+            '#9bb8d4', '#d4c07a', '#b8d4a8', '#e8a87c'
         ];
 
-        // Инициализация
         window.addEventListener('load', () => {
             loadFromStorage();
             updateDateDisplay();
             renderMeds();
             updateChart();
             updateStats();
-            
-            // Service Worker
+
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('sw.js')
                     .catch(err => console.log('SW error:', err));
             }
         });
 
-        // PWA установка
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
@@ -593,7 +826,6 @@
             }
         }
 
-        // Загрузка данных
         function loadFromStorage() {
             try {
                 const savedMeds = localStorage.getItem('meds');
@@ -605,17 +837,24 @@
             }
         }
 
-        // Сохранение в localStorage
         function saveToStorage() {
             try {
                 localStorage.setItem('meds', JSON.stringify(meds));
                 localStorage.setItem('records', JSON.stringify(records));
             } catch (e) {
-                showNotification('❌ Ошибка сохранения!');
+                showNotification('Не удалось сохранить');
             }
         }
 
-        // Форматирование даты
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function formatDate(date) {
             const d = new Date(date);
             const day = d.getDate().toString().padStart(2, '0');
@@ -624,33 +863,30 @@
             return `${year}-${month}-${day}`;
         }
 
-        function formatDateDisplay(date) {
-            const d = new Date(date);
-            const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
-            const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-            return `${d.getDate()} ${months[d.getMonth()]}, ${days[d.getDay()]}`;
-        }
-
         function isToday(date) {
             const today = new Date();
             const check = new Date(date);
             return today.toDateString() === check.toDateString();
         }
 
-        // Обновление отображения даты
         function updateDateDisplay() {
-            const display = document.getElementById('dateDisplay');
-            display.textContent = formatDateDisplay(currentDate);
-            
+            const d = currentDate;
+            const months = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+            const days = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+
+            document.getElementById('dateMonth').textContent = `${months[d.getMonth()]} ${d.getFullYear()}`;
+            document.getElementById('dateDay').textContent = String(d.getDate());
+            document.getElementById('dateWeekday').textContent = isToday(d)
+                ? `${days[d.getDay()]} · сегодня`
+                : days[d.getDay()];
+
+            const jump = document.getElementById('todayJump');
+            jump.hidden = isToday(d);
+
             const indicator = document.getElementById('todayIndicator');
-            if (isToday(currentDate)) {
-                indicator.innerHTML = '<span class="today-indicator">СЕГОДНЯ</span>';
-            } else {
-                indicator.innerHTML = '';
-            }
+            indicator.textContent = isToday(d) ? 'сегодня' : formatDate(d);
         }
 
-        // Навигация по датам
         function changeDate(delta) {
             currentDate.setDate(currentDate.getDate() + delta);
             updateDateDisplay();
@@ -658,22 +894,26 @@
             if (navigator.vibrate) navigator.vibrate(30);
         }
 
-        // Открытие выбора даты
+        function goToToday() {
+            currentDate = new Date();
+            updateDateDisplay();
+            renderMeds();
+            if (navigator.vibrate) navigator.vibrate(30);
+        }
+
         function openDatePicker() {
             const modal = document.getElementById('datePickerModal');
             const input = document.getElementById('dateInput');
             input.value = formatDate(currentDate);
-            modal.style.display = 'flex';
+            modal.classList.add('is-open');
         }
 
-        // Закрытие выбора даты
         function closeDatePicker(event) {
-            if (!event || event.target.id === 'datePickerModal') {
-                document.getElementById('datePickerModal').style.display = 'none';
+            if (!event || event.target.id === 'datePickerModal' || !event.target) {
+                document.getElementById('datePickerModal').classList.remove('is-open');
             }
         }
 
-        // Применение выбранной даты
         function applyDate() {
             const input = document.getElementById('dateInput');
             if (input.value) {
@@ -685,274 +925,305 @@
             }
         }
 
-        // Добавление лекарства
         function addMed() {
             const input = document.getElementById('medName');
             const name = input.value.trim();
-            
+
             if (!name) {
-                showNotification('⚠️ Введите название');
+                showNotification('Введите название');
                 return;
             }
-            
+
             const newMed = {
                 id: Date.now(),
                 name: name,
                 color: colors[meds.length % colors.length]
             };
-            
+
             meds.push(newMed);
             saveToStorage();
             input.value = '';
             renderMeds();
             updateChart();
             updateStats();
-            
+
             if (navigator.vibrate) navigator.vibrate(50);
-            showNotification('✅ Лекарство добавлено');
+            showNotification('Лекарство добавлено');
         }
 
-        // Удаление лекарства
         function removeMed(id) {
-            if (!confirm('Удалить лекарство и всю его историю?')) return;
-            
+            pendingDeleteId = id;
+            const med = meds.find(m => m.id === id);
+            document.getElementById('confirmBody').textContent = med
+                ? `«${med.name}» и вся история доз будут удалены.`
+                : 'Лекарство и вся история доз будут удалены.';
+            document.getElementById('confirmModal').classList.add('is-open');
+        }
+
+        function closeConfirm(event) {
+            if (!event || event.target.id === 'confirmModal' || !event.target) {
+                pendingDeleteId = null;
+                document.getElementById('confirmModal').classList.remove('is-open');
+            }
+        }
+
+        function confirmDelete() {
+            const id = pendingDeleteId;
+            closeConfirm();
+            if (id == null) return;
+
             meds = meds.filter(m => m.id !== id);
             records = records.map(r => {
                 const doses = { ...r.doses };
                 delete doses[id];
                 return { ...r, doses };
             });
-            
+
             saveToStorage();
             renderMeds();
             updateChart();
             updateStats();
-            
+
             if (navigator.vibrate) navigator.vibrate(50);
-            showNotification('🗑️ Лекарство удалено');
+            showNotification('Лекарство удалено');
         }
 
-        // Отрисовка списка
+        function bumpDose(id, delta) {
+            const input = document.getElementById(`dose-${id}`);
+            if (!input) return;
+            const next = Math.max(0, Math.round(((parseFloat(input.value) || 0) + delta) * 10) / 10);
+            input.value = String(next);
+            if (navigator.vibrate) navigator.vibrate(12);
+        }
+
         function renderMeds() {
             const container = document.getElementById('medsList');
-            
+
             if (meds.length === 0) {
                 container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-icon">💊</div>
+                    <div class="empty">
+                        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <rect x="3" y="9" width="18" height="6" rx="3"/>
+                            <path d="M12 9v6"/>
+                        </svg>
+                        <strong>Пока пусто</strong>
                         <div>Добавьте первое лекарство</div>
                     </div>
                 `;
                 return;
             }
-            
+
             const dateStr = formatDate(currentDate);
             const record = records.find(r => r.date === dateStr);
-            
+
             container.innerHTML = meds.map(med => {
                 const dose = record ? (record.doses[med.id] || 0) : 0;
                 const trend = getTrend(med.id);
-                
+
                 return `
-                    <div class="med-card" style="border-left-color: ${med.color}">
-                        <div class="med-header">
-                            <div class="med-info">
-                                <div class="color-dot" style="background: ${med.color}"></div>
-                                <div class="med-name">${med.name}</div>
+                    <article class="med-card">
+                        <div class="med-top">
+                            <div class="med-id">
+                                <span class="pill" style="background: ${med.color}"></span>
+                                <div class="med-name">${escapeHtml(med.name)}</div>
                             </div>
-                            <button class="btn-delete" onclick="removeMed(${med.id})">✕</button>
+                            <button class="btn-icon" type="button" onclick="removeMed(${med.id})" aria-label="Удалить">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <path d="M4 7h16M10 11v6M14 11v6M9 7l1-3h4l1 3M7 7l1 13h8l1-13"/>
+                                </svg>
+                            </button>
                         </div>
                         ${trend !== null ? `
-                            <div class="trend-badge ${trend <= 0 ? 'trend-down' : 'trend-up'}">
-                                ${trend <= 0 ? '↓' : '↑'} ${Math.abs(trend).toFixed(1)} за неделю
+                            <div class="trend ${trend <= 0 ? '' : 'is-up'}">
+                                ${trend <= 0 ? '↓ снижение' : '↑ рост'} ${Math.abs(trend).toFixed(1)} за неделю
                             </div>
                         ` : ''}
-                        <div class="dose-control">
-                            <span class="dose-label">Доза:</span>
-                            <input type="number" 
+                        <div class="dose-row">
+                            <button class="step" type="button" onclick="bumpDose(${med.id}, -0.5)" aria-label="Меньше">−</button>
+                            <input type="number"
                                    class="dose-input"
-                                   id="dose-${med.id}" 
+                                   id="dose-${med.id}"
                                    value="${dose}"
-                                   min="0" 
+                                   min="0"
                                    step="0.5"
                                    inputmode="decimal">
+                            <button class="step" type="button" onclick="bumpDose(${med.id}, 0.5)" aria-label="Больше">+</button>
                         </div>
-                    </div>
+                    </article>
                 `;
             }).join('');
         }
 
-        // Тренд
         function getTrend(medId) {
             const medRecs = records
                 .filter(r => r.doses[medId] !== undefined)
                 .slice(-7);
-            
+
             if (medRecs.length < 2) return null;
-            
+
             const first = medRecs[0].doses[medId];
             const last = medRecs[medRecs.length - 1].doses[medId];
-            
+
             return last - first;
         }
 
-        // Сохранение данных
         function saveData() {
             const dateStr = formatDate(currentDate);
             const doses = {};
-            
+
             meds.forEach(med => {
                 const input = document.getElementById(`dose-${med.id}`);
                 if (input) {
                     doses[med.id] = parseFloat(input.value) || 0;
                 }
             });
-            
+
             const idx = records.findIndex(r => r.date === dateStr);
-            
+
             if (idx >= 0) {
                 records[idx] = { date: dateStr, doses };
             } else {
                 records.push({ date: dateStr, doses });
                 records.sort((a, b) => a.date.localeCompare(b.date));
             }
-            
+
             saveToStorage();
             updateChart();
             updateStats();
-            
+
             if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
-            showNotification('✅ Данные сохранены!');
+            showNotification('День сохранён');
         }
 
-        // Уведомление
         function showNotification(text) {
             const notif = document.getElementById('notification');
             notif.textContent = text;
-            notif.style.display = 'block';
-            
-            setTimeout(() => {
-                notif.style.opacity = '0';
-                notif.style.transform = 'translateX(-50%) translateY(-20px)';
-                notif.style.transition = 'all 0.3s';
-                setTimeout(() => {
-                    notif.style.display = 'none';
-                    notif.style.opacity = '1';
-                    notif.style.transform = 'translateX(-50%) translateY(0)';
-                }, 300);
-            }, 2000);
+            notif.classList.add('is-on');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                notif.classList.remove('is-on');
+            }, 2200);
         }
 
-        // График
         function updateChart() {
+            const empty = document.getElementById('chartEmpty');
+            const box = document.getElementById('chartBox');
             const canvas = document.getElementById('chart');
-            const ctx = canvas.getContext('2d');
-            
-            if (myChart) myChart.destroy();
-            
+
+            if (myChart) {
+                myChart.destroy();
+                myChart = null;
+            }
+
             if (meds.length === 0 || records.length === 0) {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.font = '16px Arial';
-                ctx.fillStyle = '#a0aec0';
-                ctx.textAlign = 'center';
-                ctx.fillText('Нет данных', canvas.width / 2, canvas.height / 2);
+                empty.hidden = false;
+                box.hidden = true;
                 return;
             }
-            
+
+            empty.hidden = true;
+            box.hidden = false;
+
+            const ctx = canvas.getContext('2d');
             const labels = records.slice(-30).map(r => {
                 const d = new Date(r.date);
-                return `${d.getDate()}/${d.getMonth() + 1}`;
+                return `${d.getDate()}.${d.getMonth() + 1}`;
             });
-            
+
             const datasets = meds.map(med => ({
                 label: med.name,
                 data: records.slice(-30).map(r => r.doses[med.id] || 0),
                 borderColor: med.color,
-                backgroundColor: med.color + '40',
-                borderWidth: 2,
+                backgroundColor: med.color + '24',
+                borderWidth: 2.2,
                 tension: 0.4,
                 fill: true,
                 pointRadius: 3,
-                pointHoverRadius: 5
+                pointHoverRadius: 5,
+                pointBackgroundColor: med.color
             }));
-            
+
             myChart = new Chart(ctx, {
                 type: 'line',
                 data: { labels, datasets },
                 options: {
                     responsive: true,
-                    maintainAspectRatio: true,
+                    maintainAspectRatio: false,
                     plugins: {
                         legend: {
                             display: true,
                             position: 'bottom',
                             labels: {
-                                font: { size: 10 },
-                                padding: 8,
+                                color: '#c9d2cc',
+                                font: { size: 11, family: 'Outfit' },
+                                padding: 10,
                                 usePointStyle: true,
                                 boxWidth: 8
                             }
                         },
                         tooltip: {
                             mode: 'index',
-                            intersect: false
+                            intersect: false,
+                            backgroundColor: '#1c2420',
+                            titleColor: '#f3ede4',
+                            bodyColor: '#c9d2cc',
+                            borderColor: 'rgba(243, 237, 228, 0.12)',
+                            borderWidth: 1
                         }
                     },
                     scales: {
                         y: {
                             beginAtZero: true,
-                            ticks: { font: { size: 10 } }
+                            grid: { color: 'rgba(243, 237, 228, 0.06)' },
+                            ticks: { color: '#9aa89f', font: { size: 10 } }
                         },
                         x: {
-                            ticks: { font: { size: 9 } }
+                            grid: { display: false },
+                            ticks: { color: '#9aa89f', font: { size: 10 } }
                         }
                     }
                 }
             });
         }
 
-        // Статистика
         function updateStats() {
             const container = document.getElementById('statsContainer');
-            
+
             if (records.length === 0) {
-                container.innerHTML = '';
+                container.innerHTML = `
+                    <div class="stat"><b>0</b><span>дней</span></div>
+                    <div class="stat"><b>${meds.length}</b><span>лекарств</span></div>
+                    <div class="stat"><b>—</b><span>снижение</span></div>
+                `;
                 return;
             }
-            
+
             const days = records.length;
             const lastRec = records[records.length - 1];
             const firstRec = records[0];
-            
+
             let reduction = 0;
             meds.forEach(med => {
                 const first = firstRec.doses[med.id] || 0;
                 const last = lastRec.doses[med.id] || 0;
                 reduction += (first - last);
             });
-            
+
+            const reductionLabel = reduction === 0
+                ? '0'
+                : `${reduction > 0 ? '↓' : '↑'}${Math.abs(reduction).toFixed(1)}`;
+
             container.innerHTML = `
-                <div class="stat-box">
-                    <div class="stat-value">${days}</div>
-                    <div class="stat-label">ДНЕЙ</div>
-                </div>
-                <div class="stat-box">
-                    <div class="stat-value">${meds.length}</div>
-                    <div class="stat-label">ЛЕКАРСТВ</div>
-                </div>
-                <div class="stat-box">
-                    <div class="stat-value">${reduction > 0 ? '↓' : ''}${Math.abs(reduction).toFixed(1)}</div>
-                    <div class="stat-label">СНИЖЕНИЕ</div>
-                </div>
+                <div class="stat"><b>${days}</b><span>дней</span></div>
+                <div class="stat"><b>${meds.length}</b><span>лекарств</span></div>
+                <div class="stat"><b>${reductionLabel}</b><span>снижение</span></div>
             `;
         }
 
-        // Enter для добавления
         document.getElementById('medName').addEventListener('keypress', (e) => {
             if (e.key === 'Enter') addMed();
         });
 
-        // Enter для применения даты
         document.getElementById('dateInput').addEventListener('keypress', (e) => {
             if (e.key === 'Enter') applyDate();
         });
