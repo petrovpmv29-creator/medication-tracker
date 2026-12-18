@@ -13,6 +13,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js"></script>
     <style>
         :root {
             --bg: #101412;
@@ -486,8 +488,66 @@
         }
 
         .chart-box {
-            height: 230px;
+            height: 260px;
             position: relative;
+            touch-action: none;
+        }
+
+        .chart-box canvas {
+            touch-action: none;
+        }
+
+        .chart-tools {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 0 0 10px;
+        }
+
+        .chart-periods {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .period-btn,
+        .zoom-btn {
+            height: 32px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: var(--bg);
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .period-btn {
+            padding: 0 9px;
+        }
+
+        .period-btn.is-on {
+            color: #1a140e;
+            background: var(--brass);
+            border-color: transparent;
+        }
+
+        .zoom-btns {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .zoom-btn {
+            width: 32px;
+            padding: 0;
+            font-size: 1.15rem;
+            line-height: 1;
+        }
+
+        .zoom-btn:active,
+        .period-btn:active {
+            transform: scale(0.96);
         }
 
         .chart-empty {
@@ -760,10 +820,22 @@
             <section class="panel">
                 <div class="panel-head">
                     <h2 class="panel-title">Динамика</h2>
-                    <span class="panel-note">последние 30 дней</span>
+                    <span class="panel-note" id="chartPeriod">нет записей</span>
                 </div>
                 <div class="stats" id="statsContainer"></div>
                 <div class="chart-empty" id="chartEmpty">Пока нет записей — сохраните первую дозу</div>
+                <div class="chart-tools" id="chartTools" hidden>
+                    <div class="chart-periods">
+                        <button class="period-btn" type="button" data-days="7" onclick="setChartDays(7)">7 д</button>
+                        <button class="period-btn is-on" type="button" data-days="30" onclick="setChartDays(30)">30 д</button>
+                        <button class="period-btn" type="button" data-days="90" onclick="setChartDays(90)">3 мес</button>
+                        <button class="period-btn" type="button" data-days="all" onclick="setChartDays('all')">Всё</button>
+                    </div>
+                    <div class="zoom-btns">
+                        <button class="zoom-btn" type="button" onclick="zoomChart(0.8)" aria-label="Отдалить">−</button>
+                        <button class="zoom-btn" type="button" onclick="zoomChart(1.25)" aria-label="Приблизить">+</button>
+                    </div>
+                </div>
                 <div class="chart-box" id="chartBox" hidden>
                     <canvas id="chart"></canvas>
                 </div>
@@ -802,6 +874,11 @@
         let records = [];
         let currentDate = new Date();
         let myChart = null;
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const CHART_MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+        let chartBounds = { min: 0, max: 0 };
+        let chartView = null;
+        let missedByDate = {};
         let deferredPrompt = null;
         let pendingDeleteId = null;
         let pendingAction = null;
@@ -905,9 +982,7 @@
             const first = parseDateOnly(sorted[0].date);
             const lastRecord = parseDateOnly(sorted[sorted.length - 1].date);
             const end = lastRecord > today ? lastRecord : today;
-            let start = first;
-            const earliest = shiftDays(end, -29);
-            if (start < earliest) start = earliest;
+            const start = first;
 
             const days = [];
             for (let cursor = new Date(start); cursor <= end; cursor = shiftDays(cursor, 1)) {
@@ -1186,10 +1261,136 @@
             }, 2200);
         }
 
+        function formatChartTick(ts, rangeMs) {
+            const d = new Date(ts);
+            if (rangeMs <= 21 * DAY_MS) {
+                return `${d.getDate()}.${d.getMonth() + 1}`;
+            }
+            if (rangeMs <= 140 * DAY_MS) {
+                return `${d.getDate()} ${CHART_MONTHS[d.getMonth()]}`;
+            }
+            return `${CHART_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        function formatChartRange(min, max) {
+            const a = new Date(min);
+            const b = new Date(max);
+            const left = `${a.getDate()} ${CHART_MONTHS[a.getMonth()]}`;
+            const right = `${b.getDate()} ${CHART_MONTHS[b.getMonth()]}`;
+            if (a.getFullYear() !== b.getFullYear()) {
+                return `${left} ${a.getFullYear()} — ${right} ${b.getFullYear()}`;
+            }
+            return `${left} — ${right}`;
+        }
+
+        function defaultChartWindow(min, max) {
+            const span = max - min;
+            const want = 30 * DAY_MS;
+            if (span <= want) return { min, max };
+            return { min: max - want, max };
+        }
+
+        function clampChartWindow(min, max) {
+            const minRange = 3 * DAY_MS;
+            const lo = chartBounds.min;
+            const hi = chartBounds.max;
+            let nextMin = Math.max(lo, min);
+            let nextMax = Math.min(hi, max);
+            if (nextMax - nextMin < minRange) {
+                const mid = (nextMin + nextMax) / 2;
+                nextMin = mid - minRange / 2;
+                nextMax = mid + minRange / 2;
+                if (nextMin < lo) {
+                    nextMin = lo;
+                    nextMax = lo + minRange;
+                }
+                if (nextMax > hi) {
+                    nextMax = hi;
+                    nextMin = hi - minRange;
+                }
+            }
+            return { min: nextMin, max: nextMax };
+        }
+
+        function updateChartPeriodLabel() {
+            const label = document.getElementById('chartPeriod');
+            if (!myChart || !myChart.scales.x) {
+                label.textContent = 'нет записей';
+                return;
+            }
+            const min = myChart.scales.x.min;
+            const max = myChart.scales.x.max;
+            label.textContent = formatChartRange(min, max);
+        }
+
+        function syncPeriodButtons() {
+            if (!myChart || !myChart.scales.x) return;
+            const span = myChart.scales.x.max - myChart.scales.x.min;
+            const full = chartBounds.max - chartBounds.min;
+            const days = span / DAY_MS;
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                const value = btn.dataset.days;
+                const on = value === 'all'
+                    ? Math.abs(span - full) < DAY_MS
+                    : Math.abs(days - Number(value)) < 1.5;
+                btn.classList.toggle('is-on', on);
+            });
+        }
+
+        function fitChartToZoom(chart) {
+            const x = chart.scales.x;
+            if (!x || !chart.chartArea) return;
+            const visibleDays = (x.max - x.min) / DAY_MS;
+            const px = chart.chartArea.width * DAY_MS / Math.max(DAY_MS, x.max - x.min);
+            const radius = visibleDays > 45 ? 0 : visibleDays > 20 ? 2 : 3;
+            chart.data.datasets.forEach(dataset => {
+                if (dataset.type === 'bar') {
+                    dataset.barThickness = Math.max(4, Math.min(36, px * 0.82));
+                } else {
+                    dataset.pointRadius = radius;
+                }
+            });
+            chartView = { min: x.min, max: x.max };
+            updateChartPeriodLabel();
+            syncPeriodButtons();
+        }
+
+        function applyChartWindow(min, max) {
+            if (!myChart) return;
+            const next = clampChartWindow(min, max);
+            myChart.options.scales.x.min = next.min;
+            myChart.options.scales.x.max = next.max;
+            if (typeof myChart.zoomScale === 'function') {
+                myChart.zoomScale('x', next, 'none');
+            }
+            myChart.update('none');
+            fitChartToZoom(myChart);
+            myChart.update('none');
+        }
+
+        function setChartDays(days) {
+            if (!myChart) return;
+            const max = chartBounds.max;
+            const min = days === 'all' ? chartBounds.min : max - Number(days) * DAY_MS;
+            applyChartWindow(min, max);
+        }
+
+        function zoomChart(factor) {
+            if (!myChart) return;
+            const x = myChart.scales.x;
+            const mid = (x.min + x.max) / 2;
+            const half = (x.max - x.min) / 2 / factor;
+            applyChartWindow(mid - half, mid + half);
+        }
+
         function updateChart() {
             const empty = document.getElementById('chartEmpty');
             const box = document.getElementById('chartBox');
+            const tools = document.getElementById('chartTools');
             const canvas = document.getElementById('chart');
+            const savedView = myChart && myChart.scales.x
+                ? { min: myChart.scales.x.min, max: myChart.scales.x.max }
+                : chartView;
 
             if (myChart) {
                 myChart.destroy();
@@ -1199,11 +1400,14 @@
             if (meds.length === 0 || records.length === 0) {
                 empty.hidden = false;
                 box.hidden = true;
+                tools.hidden = true;
+                document.getElementById('chartPeriod').textContent = 'нет записей';
                 return;
             }
 
             empty.hidden = true;
             box.hidden = false;
+            tools.hidden = false;
 
             const ctx = canvas.getContext('2d');
             const days = chartDateRange();
@@ -1211,19 +1415,23 @@
             records.forEach(record => {
                 byDate[record.date] = record;
             });
-
-            const labels = days.map(dateStr => {
-                const d = parseDateOnly(dateStr);
-                return `${d.getDate()}.${d.getMonth() + 1}`;
+            missedByDate = {};
+            days.forEach(dateStr => {
+                missedByDate[dateStr] = !byDate[dateStr];
             });
-            const missed = days.map(dateStr => !byDate[dateStr]);
+
+            const times = days.map(dateStr => parseDateOnly(dateStr).getTime());
+            chartBounds = { min: times[0], max: times[times.length - 1] };
 
             const lineDatasets = meds.map(med => ({
                 type: 'line',
                 label: med.name,
-                data: days.map(dateStr => {
+                data: days.map((dateStr, index) => {
                     const record = byDate[dateStr];
-                    return record ? (record.doses[med.id] || 0) : 0;
+                    return {
+                        x: times[index],
+                        y: record ? (record.doses[med.id] || 0) : 0
+                    };
                 }),
                 borderColor: med.color,
                 backgroundColor: med.color + '24',
@@ -1238,30 +1446,37 @@
 
             const maxDose = Math.max(
                 1,
-                ...lineDatasets.flatMap(dataset => dataset.data)
+                ...lineDatasets.flatMap(dataset => dataset.data.map(point => point.y))
             );
 
             const datasets = [
                 {
                     type: 'bar',
                     label: 'Пропуск',
-                    data: missed.map(isMissed => isMissed ? maxDose : null),
+                    data: days.map((dateStr, index) => ({
+                        x: times[index],
+                        y: missedByDate[dateStr] ? maxDose : null
+                    })),
                     backgroundColor: 'rgba(154, 168, 159, 0.28)',
                     hoverBackgroundColor: 'rgba(154, 168, 159, 0.4)',
                     borderWidth: 0,
                     borderRadius: 4,
-                    barPercentage: 0.92,
-                    categoryPercentage: 1,
+                    barThickness: 18,
                     order: 0,
                     yAxisID: 'y'
                 },
                 ...lineDatasets
             ];
 
+            const initial = savedView
+                ? clampChartWindow(savedView.min, savedView.max)
+                : defaultChartWindow(chartBounds.min, chartBounds.max);
+
             myChart = new Chart(ctx, {
                 type: 'bar',
-                data: { labels, datasets },
+                data: { datasets },
                 options: {
+                    parsed: true,
                     responsive: true,
                     maintainAspectRatio: false,
                     interaction: {
@@ -1288,15 +1503,43 @@
                             borderWidth: 1,
                             callbacks: {
                                 title(items) {
-                                    const index = items[0] && items[0].dataIndex;
-                                    const dateLabel = labels[index] || '';
-                                    return missed[index] ? `${dateLabel} · пропуск` : dateLabel;
+                                    const ts = items[0] && items[0].parsed && items[0].parsed.x;
+                                    if (ts == null) return '';
+                                    const dateStr = formatDate(new Date(ts));
+                                    const label = formatChartTick(ts, DAY_MS);
+                                    return missedByDate[dateStr] ? `${label} · пропуск` : label;
                                 },
                                 label(ctx) {
                                     if (ctx.dataset.type === 'bar') {
-                                        return ctx.raw ? 'нет записи' : null;
+                                        return ctx.parsed.y ? 'нет записи' : null;
                                     }
-                                    return `${ctx.dataset.label}: ${ctx.raw}`;
+                                    return `${ctx.dataset.label}: ${ctx.parsed.y}`;
+                                }
+                            }
+                        },
+                        zoom: {
+                            limits: {
+                                x: {
+                                    min: chartBounds.min,
+                                    max: chartBounds.max,
+                                    minRange: 3 * DAY_MS
+                                }
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'x',
+                                onPanComplete({ chart }) {
+                                    fitChartToZoom(chart);
+                                    chart.update('none');
+                                }
+                            },
+                            zoom: {
+                                wheel: { enabled: true },
+                                pinch: { enabled: true },
+                                mode: 'x',
+                                onZoomComplete({ chart }) {
+                                    fitChartToZoom(chart);
+                                    chart.update('none');
                                 }
                             }
                         }
@@ -1309,13 +1552,29 @@
                             ticks: { color: '#9aa89f', font: { size: 10 } }
                         },
                         x: {
-                            stacked: false,
+                            type: 'linear',
+                            min: initial.min,
+                            max: initial.max,
+                            offset: true,
                             grid: { display: false },
-                            ticks: { color: '#9aa89f', font: { size: 10 } }
+                            ticks: {
+                                color: '#9aa89f',
+                                font: { size: 10 },
+                                maxRotation: 0,
+                                autoSkip: true,
+                                maxTicksLimit: 7,
+                                callback(value) {
+                                    const range = this.max - this.min;
+                                    return formatChartTick(value, range);
+                                }
+                            }
                         }
                     }
                 }
             });
+
+            fitChartToZoom(myChart);
+            myChart.update('none');
         }
 
         function updateStats() {
