@@ -1,4 +1,4 @@
-const CACHE_NAME = 'medication-tracker-v3';
+const CACHE_NAME = 'medication-tracker-v4';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

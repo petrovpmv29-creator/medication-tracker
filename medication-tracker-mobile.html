@@ -500,6 +500,22 @@
             padding: 12px;
         }
 
+        .btn-clear {
+            width: 100%;
+            margin-top: 14px;
+            height: 44px;
+            border-radius: 14px;
+            border: 1px solid var(--line);
+            color: var(--terracotta);
+            font-weight: 600;
+            font-size: 0.9rem;
+            background: transparent;
+        }
+
+        .btn-clear:active {
+            background: rgba(224, 122, 95, 0.12);
+        }
+
         .dock {
             position: fixed;
             left: 0;
@@ -751,6 +767,7 @@
                 <div class="chart-box" id="chartBox" hidden>
                     <canvas id="chart"></canvas>
                 </div>
+                <button class="btn-clear" type="button" onclick="askClearRecords()">Очистить все записи доз</button>
             </section>
         </div>
     </div>
@@ -787,6 +804,7 @@
         let myChart = null;
         let deferredPrompt = null;
         let pendingDeleteId = null;
+        let pendingAction = null;
         let toastTimer = null;
 
         const colors = [
@@ -959,25 +977,53 @@
         }
 
         function removeMed(id) {
+            pendingAction = 'delete-med';
             pendingDeleteId = id;
             const med = meds.find(m => m.id === id);
+            document.getElementById('confirmTitle').textContent = 'Удалить лекарство?';
             document.getElementById('confirmBody').textContent = med
                 ? `«${med.name}» и вся история доз будут удалены.`
                 : 'Лекарство и вся история доз будут удалены.';
             document.getElementById('confirmModal').classList.add('is-open');
         }
 
+        function askClearRecords() {
+            if (records.length === 0) {
+                showNotification('Записей пока нет');
+                return;
+            }
+            pendingAction = 'clear-records';
+            pendingDeleteId = null;
+            document.getElementById('confirmTitle').textContent = 'Очистить записи доз?';
+            document.getElementById('confirmBody').textContent = 'Все сохранённые дозы будут удалены. Список лекарств останется.';
+            document.getElementById('confirmModal').classList.add('is-open');
+        }
+
         function closeConfirm(event) {
             if (!event || event.target.id === 'confirmModal' || !event.target) {
                 pendingDeleteId = null;
+                pendingAction = null;
                 document.getElementById('confirmModal').classList.remove('is-open');
             }
         }
 
         function confirmDelete() {
+            const action = pendingAction;
             const id = pendingDeleteId;
             closeConfirm();
-            if (id == null) return;
+
+            if (action === 'clear-records') {
+                records = [];
+                saveToStorage();
+                renderMeds();
+                updateChart();
+                updateStats();
+                if (navigator.vibrate) navigator.vibrate(50);
+                showNotification('Записи доз удалены');
+                return;
+            }
+
+            if (action !== 'delete-med' || id == null) return;
 
             meds = meds.filter(m => m.id !== id);
             records = records.map(r => {
