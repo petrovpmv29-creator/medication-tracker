@@ -498,9 +498,9 @@
         }
 
         .chart-tools {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: start;
             gap: 8px;
             margin: 0 0 10px;
         }
@@ -523,7 +523,8 @@
         }
 
         .period-btn {
-            padding: 0 9px;
+            padding: 0 8px;
+            font-size: 0.74rem;
         }
 
         .period-btn.is-on {
@@ -826,9 +827,14 @@
                 <div class="chart-empty" id="chartEmpty">Пока нет записей — сохраните первую дозу</div>
                 <div class="chart-tools" id="chartTools" hidden>
                     <div class="chart-periods">
+                        <button class="period-btn" type="button" data-days="3" onclick="setChartDays(3)">3 д</button>
                         <button class="period-btn" type="button" data-days="7" onclick="setChartDays(7)">7 д</button>
+                        <button class="period-btn" type="button" data-days="14" onclick="setChartDays(14)">14 д</button>
                         <button class="period-btn is-on" type="button" data-days="30" onclick="setChartDays(30)">30 д</button>
+                        <button class="period-btn" type="button" data-days="60" onclick="setChartDays(60)">2 мес</button>
                         <button class="period-btn" type="button" data-days="90" onclick="setChartDays(90)">3 мес</button>
+                        <button class="period-btn" type="button" data-days="180" onclick="setChartDays(180)">6 мес</button>
+                        <button class="period-btn" type="button" data-days="365" onclick="setChartDays(365)">год</button>
                         <button class="period-btn" type="button" data-days="all" onclick="setChartDays('all')">Всё</button>
                     </div>
                     <div class="zoom-btns">
@@ -1263,13 +1269,16 @@
 
         function formatChartTick(ts, rangeMs) {
             const d = new Date(ts);
-            if (rangeMs <= 21 * DAY_MS) {
+            if (rangeMs <= 10 * DAY_MS) {
                 return `${d.getDate()}.${d.getMonth() + 1}`;
             }
-            if (rangeMs <= 140 * DAY_MS) {
+            if (rangeMs <= 45 * DAY_MS) {
                 return `${d.getDate()} ${CHART_MONTHS[d.getMonth()]}`;
             }
-            return `${CHART_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+            if (rangeMs <= 200 * DAY_MS) {
+                return `${d.getDate()} ${CHART_MONTHS[d.getMonth()]}`;
+            }
+            return `${CHART_MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
         }
 
         function formatChartRange(min, max) {
@@ -1549,7 +1558,7 @@
                             beginAtZero: true,
                             suggestedMax: maxDose,
                             grid: { color: 'rgba(243, 237, 228, 0.06)' },
-                            ticks: { color: '#9aa89f', font: { size: 10 } }
+                            ticks: { color: '#9aa89f', font: { size: 10 }, maxTicksLimit: 10 }
                         },
                         x: {
                             type: 'linear',
@@ -1562,7 +1571,7 @@
                                 font: { size: 10 },
                                 maxRotation: 0,
                                 autoSkip: true,
-                                maxTicksLimit: 7,
+                                maxTicksLimit: 9,
                                 callback(value) {
                                     const range = this.max - this.min;
                                     return formatChartTick(value, range);
